@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote Control - ESP8266</title>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --on: #22c55e;
+      --off: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    h2, h3 {
+      margin-bottom: 12px;
+      color: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    input {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    input:focus {
+      outline: 1px solid var(--accent);
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .btn-disconnect {
+      background: var(--off);
+      color: #fff;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      width: fit-content;
+      margin-bottom: 15px;
+    }
+
+    .status-disconnected {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--off);
+    }
+
+    .status-connected {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--on);
+    }
+
+    .status-connecting {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+    }
+
+    .relay-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .relay-box {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .relay-box.active {
+      border-color: var(--on);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.2);
+    }
+
+    .relay-title {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .relay-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-active {
+      background: var(--on);
+      color: #fff;
+    }
+
+    .btn-inactive {
+      background: var(--border);
+      color: var(--muted);
+    }
+
+    #logBox {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      height: 140px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      color: #38bdf8;
+      white-space: pre-wrap;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .log-err {
+      color: #f87171;
+    }
+
+    .log-ok {
+      color: #4ade80;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="card">
+
+    <h2>📡 التحكم عن بُعد</h2>
+
+    <div id="statusBadge"
+         class="status-badge status-disconnected">
+      🔴 غير متصل
+    </div>
+
+    <div class="grid-2">
+
+      <div class="form-group">
+        <label>Broker Host</label>
+
+        <input
+          type="text"
+          id="hostInput"
+          value="fa214242813b40d895f06590b2db5c5d.s1.eu.hivemq.cloud"
+          readonly>
+      </div>
+
+      <div class="form-group">
+        <label>Port WSS</label>
+
+        <input
+          type="number"
+          id="portInput"
+          value="8884"
+          readonly>
+      </div>
+
+    </div>
+
+    <div class="grid-2">
+
+      <div class="form-group">
+
+        <label>Username</label>
+
+        <input
+          type="text"
+          id="userInput"
+          value="Esp8266">
+      </div>
+
+      <div class="form-group">
+
+        <label>Password</label>
+
+        <input
+          type="password"
+          id="passInput"
+          placeholder="كلمة مرور HiveMQ">
+      </div>
+
+    </div>
+
+    <div class="form-group">
+
+      <label>Base Topic</label>
+
+      <input
+        type="text"
+        id="baseTopic"
+        value="eng_ahmed_ebaid/esp8266/"
+        readonly>
+
+    </div>
+
+    <button
+      id="btnConnect"
+      class="btn"
+      style="width:100%; margin-top:6px;"
+      onclick="toggleConnect()">
+
+      اتصال بالسيرفر
+
+    </button>
+
+  </div>
+
+
+  <div class="card">
+
+    <h3>⚡ التحكم في الـ 4 ريلايات</h3>
+
+    <div class="relay-grid">
+
+      <div class="relay-box" id="card_1">
+
+        <span class="relay-title">
+          Relay 1
+        </span>
+
+        <button
+          id="btn_1"
+          class="relay-btn btn-inactive"
+          onclick="toggleRelay(1)">
+
+          تشغيل
+
+        </button>
+
+      </div>
+
+
+      <div class="relay-box" id="card_2">
+
+        <span class="relay-title">
+          Relay 2
+        </span>
+
+        <button
+          id="btn_2"
+          class="relay-btn btn-inactive"
+          onclick="toggleRelay(2)">
+
+          تشغيل
+
+        </button>
+
+      </div>
+
+
+      <div class="relay-box" id="card_3">
+
+        <span class="relay-title">
+          Relay 3
+        </span>
+
+        <button
+          id="btn_3"
+          class="relay-btn btn-inactive"
+          onclick="toggleRelay(3)">
+
+          تشغيل
+
+        </button>
+
+      </div>
+
+
+      <div class="relay-box" id="card_4">
+
+        <span class="relay-title">
+          Relay 4
+        </span>
+
+        <button
+          id="btn_4"
+          class="relay-btn btn-inactive"
+          onclick="toggleRelay(4)">
+
+          تشغيل
+
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <div class="card">
+
+    <h3>🔍 سجل الاتصال</h3>
+
+    <div id="logBox">
+      في انتظار الاتصال بـ HiveMQ...
+    </div>
+
+  </div>
+
+</div>
+
+
+<script>
+
+let client = null;
+
+let states = {
+  1: false,
+  2: false,
+  3: false,
+  4: false
+};
+
+
+function log(msg, type = '') {
+
+  const box =
+    document.getElementById("logBox");
+
+  const time =
+    new Date().toLocaleTimeString();
+
+  const line =
+    document.createElement("div");
+
+  if (type === "err")
+    line.className = "log-err";
+
+  if (type === "ok")
+    line.className = "log-ok";
+
+  line.innerText =
+    "[" + time + "] " + msg;
+
+  box.appendChild(line);
+
+  box.scrollTop =
+    box.scrollHeight;
+}
+
+
+function updateStatus(state, text) {
+
+  const badge =
+    document.getElementById("statusBadge");
+
+  badge.className =
+    "status-badge status-" + state;
+
+  badge.innerHTML =
+    text;
+}
+
+
+function toggleConnect() {
+
+  if (client && client.connected) {
+
+    log("جاري قطع الاتصال...");
+
+    client.end();
+
+    return;
+  }
+
+
+  const host =
+    document.getElementById("hostInput")
+    .value.trim();
+
+  const port =
+    document.getElementById("portInput")
+    .value.trim();
+
+  const user =
+    document.getElementById("userInput")
+    .value.trim();
+
+  const pass =
+    document.getElementById("passInput")
+    .value.trim();
+
+  const baseTopic =
+    document.getElementById("baseTopic")
+    .value.trim();
+
+
+  if (!pass) {
+
+    alert(
+      "اكتب كلمة مرور HiveMQ أولاً"
+    );
+
+    return;
+  }
+
+
+  const clientId =
+    "web_dashboard_" +
+    Math.random()
+    .toString(16)
+    .substring(2, 10);
+
+
+  const url =
+    "wss://" +
+    host +
+    ":" +
+    port +
+    "/mqtt";
+
+
+  log(
+    "جاري الاتصال بـ: " +
+    url
+  );
+
+
+  log(
+    "Client ID: " +
+    clientId
+  );
+
+
+  updateStatus(
+    "connecting",
+    "⏳ جاري الاتصال..."
+  );
+
+
+  const options = {
+
+    clientId: clientId,
+
+    username: user,
+
+    password: pass,
+
+    clean: true,
+
+    protocolVersion: 4,
+
+    reconnectPeriod: 3000,
+
+    connectTimeout: 10000
+  };
+
+
+  client =
+    mqtt.connect(
+      url,
+      options
+    );
+
+
+  client.on(
+    "connect",
+    function() {
+
+      log(
+        "✅ تم الاتصال بنجاح بـ HiveMQ Cloud!",
+        "ok"
+      );
+
+
+      updateStatus(
+        "connected",
+        "🟢 متصل بنجاح"
+      );
+
+
+      const btn =
+        document.getElementById(
+          "btnConnect"
+        );
+
+
+      btn.innerText =
+        "قطع الاتصال";
+
+
+      btn.classList.add(
+        "btn-disconnect"
+      );
+
+
+      client.subscribe(
+        baseTopic + "#",
+        function(err) {
+
+          if (!err) {
+
+            log(
+              "تم الاشتراك في: " +
+              baseTopic +
+              "#",
+              "ok"
+            );
+
+          }
+
+        }
+      );
+
+    }
+  );
+
+
+  client.on(
+    "message",
+    function(topic, message) {
+
+      const payload =
+        message.toString()
+        .trim()
+        .toUpperCase();
+
+
+      log(
+        "استقبال [" +
+        topic +
+        "]: " +
+        payload
+      );
+
+
+      for (
+        let i = 1;
+        i <= 4;
+        i++
+      ) {
+
+        if (
+          topic ===
+          baseTopic +
+          "relay" +
+          i +
+          "/state"
+        ) {
+
+          setRelayUI(
+            i,
+            payload === "ON" ||
+            payload === "1"
+          );
+
+        }
+
+      }
+
+    }
+  );
+
+
+  client.on(
+    "error",
+    function(err) {
+
+      log(
+        "❌ خطأ: " +
+        err.message,
+        "err"
+      );
+
+    }
+  );
+
+
+  client.on(
+    "close",
+    function() {
+
+      log(
+        "⚠️ تم إغلاق الاتصال.",
+        "err"
+      );
+
+
+      updateStatus(
+        "disconnected",
+        "🔴 الاتصال مغلق"
+      );
+
+
+      const btn =
+        document.getElementById(
+          "btnConnect"
+        );
+
+
+      btn.innerText =
+        "اتصال بالسيرفر";
+
+
+      btn.classList.remove(
+        "btn-disconnect"
+      );
+
+    }
+  );
+
+}
+
+
+function toggleRelay(num) {
+
+  if (
+    !client ||
+    !client.connected
+  ) {
+
+    alert(
+      "يجب الاتصال بالسيرفر أولاً!"
+    );
+
+    return;
+  }
+
+
+  const baseTopic =
+    document.getElementById(
+      "baseTopic"
+    ).value.trim();
+
+
+  const nextState =
+    !states[num];
+
+
+  const payload =
+    nextState
+    ? "1"
+    : "0";
+
+
+  const topic =
+    baseTopic +
+    "relay" +
+    num +
+    "/set";
+
+
+  log(
+    "إرسال [" +
+    topic +
+    "] -> " +
+    payload
+  );
+
+
+  client.publish(
+    topic,
+    payload,
+    {
+      qos: 0,
+      retain: false
+    },
+    function(err) {
+
+      if (err) {
+
+        log(
+          "❌ خطأ إرسال للريلاي " +
+          num +
+          ": " +
+          err.message,
+          "err"
+        );
+
+      }
+
+      else {
+
+        log(
+          "✅ تم إرسال الأمر للريلاي " +
+          num,
+          "ok"
+        );
+
+      }
+
+    }
+  );
+
+}
+
+
+function setRelayUI(
+  num,
+  isOn
+) {
+
+  states[num] =
+    isOn;
+
+
+  const card =
+    document.getElementById(
+      "card_" + num
+    );
+
+
+  const btn =
+    document.getElementById(
+      "btn_" + num
+    );
+
+
+  if (isOn) {
+
+    card.classList.add(
+      "active"
+    );
+
+
+    btn.className =
+      "relay-btn btn-active";
+
+
+    btn.innerText =
+      "إيقاف";
+
+  }
+
+  else {
+
+    card.classList.remove(
+      "active"
+    );
+
+
+    btn.className =
+      "relay-btn btn-inactive";
+
+
+    btn.innerText =
+      "تشغيل";
+
+  }
+
+}
+
+</script>
+
+</body>
+</html>
