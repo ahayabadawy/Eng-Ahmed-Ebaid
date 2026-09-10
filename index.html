@@ -3,825 +3,366 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Remote Control - ESP8266</title>
-
+  <title>Volt • Remote Control</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --accent: #38bdf8;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --on: #22c55e;
-      --off: #ef4444;
-    }
-
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: system-ui, -apple-system, sans-serif;
     }
 
     body {
-      background: var(--bg);
-      color: var(--text);
+      font-family: Arial, sans-serif;
+      background: radial-gradient(circle at top, #3b0764 0%, #170b2e 35%, #050505 100%);
+      color: #fff;
+      min-height: 100vh;
+    }
+
+    .header {
+      background: rgba(20, 10, 35, 0.95);
       padding: 20px;
-      display: flex;
-      justify-content: center;
+      text-align: center;
+      border-bottom: 1px solid #6d28d9;
+      box-shadow: 0 5px 25px rgba(124, 58, 237, 0.25);
+    }
+
+    .title {
+      font-size: 26px;
+      font-weight: bold;
+      color: #d8b4fe;
+    }
+
+    .subtitle {
+      margin-top: 7px;
+      color: #a78bfa;
+      font-size: 14px;
     }
 
     .container {
       width: 100%;
-      max-width: 600px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+      max-width: 550px;
+      margin: auto;
+      padding: 18px;
     }
 
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-    }
-
-    h2, h3 {
-      margin-bottom: 12px;
-      color: var(--accent);
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 10px;
+      background: linear-gradient(145deg, #1e1235, #0d0d12);
+      border: 1px solid #4c1d95;
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 15px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
     }
 
     label {
-      font-size: 0.85rem;
-      color: var(--muted);
+      display: block;
+      margin: 10px 0 7px;
+      color: #c4b5fd;
+      font-weight: bold;
     }
 
     input {
-      background: #0b1120;
-      border: 1px solid var(--border);
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: 1px solid #6d28d9;
+      background: #0b0712;
       color: #fff;
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 0.95rem;
+      font-size: 16px;
     }
 
-    input:focus {
-      outline: 1px solid var(--accent);
-    }
-
-    .btn {
-      background: var(--accent);
-      color: #000;
-      font-weight: 700;
-      border: none;
-      padding: 12px;
-      border-radius: 8px;
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 15px;
+      margin-top: 12px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #fff;
       cursor: pointer;
+      transition: 0.2s;
     }
 
-    .btn-disconnect {
-      background: var(--off);
-      color: #fff;
+    button:active {
+      transform: scale(0.98);
     }
 
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      width: fit-content;
-      margin-bottom: 15px;
+    .connect {
+      background: linear-gradient(135deg, #9333ea, #6d28d9);
     }
 
-    .status-disconnected {
-      background: rgba(239, 68, 68, 0.15);
-      color: var(--off);
+    .disconnect {
+      background: #374151;
     }
 
-    .status-connected {
-      background: rgba(34, 197, 94, 0.15);
-      color: var(--on);
+    .relay {
+      border-top: 1px solid #3b2460;
+      padding-top: 14px;
+      margin-top: 14px;
     }
 
-    .status-connecting {
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
+    .name {
+      font-size: 20px;
+      font-weight: bold;
     }
 
-    .relay-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 10px;
+    .state {
+      font-size: 13px;
+      color: #a78bfa;
+      margin-top: 5px;
     }
 
-    .relay-box {
-      background: #0b1120;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
+    .on {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+    }
+
+    .off {
+      background: linear-gradient(135deg, #4b5563, #1f2937);
+    }
+
+    .all {
       display: flex;
-      flex-direction: column;
-      align-items: center;
       gap: 10px;
     }
 
-    .relay-box.active {
-      border-color: var(--on);
-      box-shadow: 0 0 10px rgba(34, 197, 94, 0.2);
+    .all button {
+      flex: 1;
     }
 
-    .relay-title {
-      font-weight: 600;
-      font-size: 1rem;
+    .allon {
+      background: linear-gradient(135deg, #7e22ce, #581c87);
     }
 
-    .relay-btn {
-      width: 100%;
-      padding: 10px;
-      border: none;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
+    .alloff {
+      background: linear-gradient(135deg, #b91c1c, #7f1d1d);
     }
 
-    .btn-active {
-      background: var(--on);
-      color: #fff;
+    .status {
+      text-align: center;
+      margin-top: 15px;
+      color: #c4b5fd;
+      font-size: 14px;
     }
 
-    .btn-inactive {
-      background: var(--border);
-      color: var(--muted);
+    .small {
+      font-size: 12px;
+      color: #9ca3af;
+      line-height: 1.7;
+      margin-top: 12px;
     }
 
-    #logBox {
-      background: #050811;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      height: 140px;
-      overflow-y: auto;
-      font-family: monospace;
-      font-size: 0.8rem;
-      line-height: 1.4;
-      color: #38bdf8;
-      white-space: pre-wrap;
-      direction: ltr;
-      text-align: left;
-    }
-
-    .log-err {
-      color: #f87171;
-    }
-
-    .log-ok {
-      color: #4ade80;
+    .hidden {
+      display: none;
     }
   </style>
 </head>
-
 <body>
 
-<div class="container">
-
-  <div class="card">
-
-    <h2>📡 التحكم عن بُعد</h2>
-
-    <div id="statusBadge"
-         class="status-badge status-disconnected">
-      🔴 غير متصل
-    </div>
-
-    <div class="grid-2">
-
-      <div class="form-group">
-        <label>Broker Host</label>
-
-        <input
-          type="text"
-          id="hostInput"
-          value="fa214242813b40d895f06590b2db5c5d.s1.eu.hivemq.cloud"
-          readonly>
-      </div>
-
-      <div class="form-group">
-        <label>Port WSS</label>
-
-        <input
-          type="number"
-          id="portInput"
-          value="8884"
-          readonly>
-      </div>
-
-    </div>
-
-    <div class="grid-2">
-
-      <div class="form-group">
-
-        <label>Username</label>
-
-        <input
-          type="text"
-          id="userInput"
-          value="Esp8266">
-      </div>
-
-      <div class="form-group">
-
-        <label>Password</label>
-
-        <input
-          type="password"
-          id="passInput"
-          placeholder="كلمة مرور HiveMQ">
-      </div>
-
-    </div>
-
-    <div class="form-group">
-
-      <label>Base Topic</label>
-
-      <input
-        type="text"
-        id="baseTopic"
-        value="eng_ahmed_ebaid/esp8266/"
-        readonly>
-
-    </div>
-
-    <button
-      id="btnConnect"
-      class="btn"
-      style="width:100%; margin-top:6px;"
-      onclick="toggleConnect()">
-
-      اتصال بالسيرفر
-
-    </button>
-
+  <div class="header">
+    <div class="title">Volt Smart Control</div>
+    <div class="subtitle">ESP8266 • 4 Relay • Remote Control</div>
   </div>
 
+  <div class="container">
+    <!-- كارت تسجيل الدخول -->
+    <div class="card" id="loginCard">
+      <label>Device ID / Username</label>
+      <input id="user" autocomplete="username" placeholder="مثال: AE000001">
 
-  <div class="card">
+      <label>MQTT Password</label>
+      <input id="pass" type="password" autocomplete="current-password" placeholder="MQTT password">
 
-    <h3>⚡ التحكم في الـ 4 ريلايات</h3>
-
-    <div class="relay-grid">
-
-      <div class="relay-box" id="card_1">
-
-        <span class="relay-title">
-          Relay 1
-        </span>
-
-        <button
-          id="btn_1"
-          class="relay-btn btn-inactive"
-          onclick="toggleRelay(1)">
-
-          تشغيل
-
-        </button>
-
+      <button class="connect" onclick="connectMQTT()">☁️ الاتصال وحفظ البيانات</button>
+      <div class="small">
+        يتم تسجيل الدخول مرة واحدة فقط، وسيتم حفظ البيانات للاتصال التلقائي في المرات القادمة.
       </div>
-
-
-      <div class="relay-box" id="card_2">
-
-        <span class="relay-title">
-          Relay 2
-        </span>
-
-        <button
-          id="btn_2"
-          class="relay-btn btn-inactive"
-          onclick="toggleRelay(2)">
-
-          تشغيل
-
-        </button>
-
-      </div>
-
-
-      <div class="relay-box" id="card_3">
-
-        <span class="relay-title">
-          Relay 3
-        </span>
-
-        <button
-          id="btn_3"
-          class="relay-btn btn-inactive"
-          onclick="toggleRelay(3)">
-
-          تشغيل
-
-        </button>
-
-      </div>
-
-
-      <div class="relay-box" id="card_4">
-
-        <span class="relay-title">
-          Relay 4
-        </span>
-
-        <button
-          id="btn_4"
-          class="relay-btn btn-inactive"
-          onclick="toggleRelay(4)">
-
-          تشغيل
-
-        </button>
-
-      </div>
-
     </div>
 
-  </div>
+    <!-- كارت التحكم في الريلايات -->
+    <div class="card hidden" id="controlCard">
+      <div class="relay">
+        <div class="name" id="name1">Relay 1</div>
+        <div class="state" id="state1">OFF</div>
+        <button id="b1" class="off" onclick="toggleRelay(1)">تشغيل</button>
+      </div>
 
+      <div class="relay">
+        <div class="name" id="name2">Relay 2</div>
+        <div class="state" id="state2">OFF</div>
+        <button id="b2" class="off" onclick="toggleRelay(2)">تشغيل</button>
+      </div>
 
-  <div class="card">
+      <div class="relay">
+        <div class="name" id="name3">Relay 3</div>
+        <div class="state" id="state3">OFF</div>
+        <button id="b3" class="off" onclick="toggleRelay(3)">تشغيل</button>
+      </div>
 
-    <h3>🔍 سجل الاتصال</h3>
+      <div class="relay">
+        <div class="name" id="name4">Relay 4</div>
+        <div class="state" id="state4">OFF</div>
+        <button id="b4" class="off" onclick="toggleRelay(4)">تشغيل</button>
+      </div>
 
-    <div id="logBox">
-      في انتظار الاتصال بـ HiveMQ...
+      <div class="all">
+        <button class="allon" onclick="sendAll('ON')">تشغيل الكل</button>
+        <button class="alloff" onclick="sendAll('OFF')">إيقاف الكل</button>
+      </div>
+
+      <button class="disconnect" onclick="disconnectMQTT()">تسجيل الخروج (مسح البيانات)</button>
     </div>
 
+    <!-- حالة الاتصال -->
+    <div class="status" id="status">غير متصل</div>
   </div>
 
-</div>
-
-
-<script>
-
-let client = null;
-
-let states = {
-  1: false,
-  2: false,
-  3: false,
-  4: false
-};
-
-
-function log(msg, type = '') {
-
-  const box =
-    document.getElementById("logBox");
-
-  const time =
-    new Date().toLocaleTimeString();
-
-  const line =
-    document.createElement("div");
-
-  if (type === "err")
-    line.className = "log-err";
-
-  if (type === "ok")
-    line.className = "log-ok";
-
-  line.innerText =
-    "[" + time + "] " + msg;
-
-  box.appendChild(line);
-
-  box.scrollTop =
-    box.scrollHeight;
-}
-
-
-function updateStatus(state, text) {
-
-  const badge =
-    document.getElementById("statusBadge");
-
-  badge.className =
-    "status-badge status-" + state;
-
-  badge.innerHTML =
-    text;
-}
-
-
-function toggleConnect() {
-
-  if (client && client.connected) {
-
-    log("جاري قطع الاتصال...");
-
-    client.end();
-
-    return;
-  }
-
-
-  const host =
-    document.getElementById("hostInput")
-    .value.trim();
-
-  const port =
-    document.getElementById("portInput")
-    .value.trim();
-
-  const user =
-    document.getElementById("userInput")
-    .value.trim();
-
-  const pass =
-    document.getElementById("passInput")
-    .value.trim();
-
-  const baseTopic =
-    document.getElementById("baseTopic")
-    .value.trim();
-
-
-  if (!pass) {
-
-    alert(
-      "اكتب كلمة مرور HiveMQ أولاً"
-    );
-
-    return;
-  }
-
-
-  const clientId =
-    "web_dashboard_" +
-    Math.random()
-    .toString(16)
-    .substring(2, 10);
-
-
-  const url =
-    "wss://" +
-    host +
-    ":" +
-    port +
-    "/mqtt";
-
-
-  log(
-    "جاري الاتصال بـ: " +
-    url
-  );
-
-
-  log(
-    "Client ID: " +
-    clientId
-  );
-
-
-  updateStatus(
-    "connecting",
-    "⏳ جاري الاتصال..."
-  );
-
-
-  const options = {
-
-    clientId: clientId,
-
-    username: user,
-
-    password: pass,
-
-    clean: true,
-
-    protocolVersion: 4,
-
-    reconnectPeriod: 3000,
-
-    connectTimeout: 10000
-  };
-
-
-  client =
-    mqtt.connect(
-      url,
-      options
-    );
-
-
-  client.on(
-    "connect",
-    function() {
-
-      log(
-        "✅ تم الاتصال بنجاح بـ HiveMQ Cloud!",
-        "ok"
-      );
-
-
-      updateStatus(
-        "connected",
-        "🟢 متصل بنجاح"
-      );
-
-
-      const btn =
-        document.getElementById(
-          "btnConnect"
-        );
-
-
-      btn.innerText =
-        "قطع الاتصال";
-
-
-      btn.classList.add(
-        "btn-disconnect"
-      );
-
-
-      client.subscribe(
-        baseTopic + "#",
-        function(err) {
-
-          if (!err) {
-
-            log(
-              "تم الاشتراك في: " +
-              baseTopic +
-              "#",
-              "ok"
-            );
-
+  <script>
+    const HOST = 'fa214242813b40d895f06590b2db5c5d.s1.eu.hivemq.cloud';
+    const PORT = 8884;
+    const WS_PATH = '/mqtt';
+
+    let BASE = '';
+    let client = null;
+    let states = [false, false, false, false];
+
+    function setStatus(text) {
+      document.getElementById('status').textContent = text;
+    }
+
+    function topic(index, type) {
+      return BASE + 'relay' + index + '/' + type;
+    }
+
+    function updateRelay(index, isOn) {
+      states[index - 1] = isOn;
+      const btn = document.getElementById('b' + index);
+      const stateLabel = document.getElementById('state' + index);
+
+      if (isOn) {
+        btn.textContent = 'إيقاف';
+        btn.className = 'on';
+        stateLabel.textContent = 'ON';
+      } else {
+        btn.textContent = 'تشغيل';
+        btn.className = 'off';
+        stateLabel.textContent = 'OFF';
+      }
+    }
+
+    // **فحص البيانات المخزنة وتوصيل الجهاز تلقائياً عند فتح الصفحة**
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedUser = localStorage.getItem('mqtt_user');
+      const savedPass = localStorage.getItem('mqtt_pass');
+
+      if (savedUser && savedPass) {
+        document.getElementById('user').value = savedUser;
+        document.getElementById('pass').value = savedPass;
+        connectMQTT();
+      }
+    });
+
+    function connectMQTT() {
+      const username = document.getElementById('user').value.trim();
+      const password = document.getElementById('pass').value;
+
+      if (!username || !password) {
+        setStatus('اكتب Username و Password');
+        return;
+      }
+
+      // **حفظ البيانات في المتصفح للاستخدام التلقائي لاحقاً**
+      localStorage.setItem('mqtt_user', username);
+      localStorage.setItem('mqtt_pass', password);
+
+      BASE = 'eng_ahmed_ebaid/devices/' + username + '/';
+
+      setStatus('جاري الاتصال بـ HiveMQ...');
+      const clientId = 'WEB-' + Math.random().toString(16).slice(2);
+
+      client = mqtt.connect('wss://' + HOST + ':' + PORT + WS_PATH, {
+        username: username,
+        password: password,
+        clientId: clientId,
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000
+      });
+
+      client.on('connect', () => {
+        setStatus('🟢 متصل بالـCloud (' + username + ')');
+        document.getElementById('loginCard').classList.add('hidden');
+        document.getElementById('controlCard').classList.remove('hidden');
+
+        for (let i = 1; i <= 4; i++) {
+          client.subscribe(topic(i, 'state'));
+          client.subscribe(topic(i, 'name'));
+        }
+        client.subscribe(BASE + 'all/state');
+      });
+
+      client.on('message', (topicReceived, payload) => {
+        const message = payload.toString();
+
+        for (let i = 1; i <= 4; i++) {
+          if (topicReceived === topic(i, 'state')) {
+            updateRelay(i, message === 'ON' || message === '1');
           }
-
-        }
-      );
-
-    }
-  );
-
-
-  client.on(
-    "message",
-    function(topic, message) {
-
-      const payload =
-        message.toString()
-        .trim()
-        .toUpperCase();
-
-
-      log(
-        "استقبال [" +
-        topic +
-        "]: " +
-        payload
-      );
-
-
-      for (
-        let i = 1;
-        i <= 4;
-        i++
-      ) {
-
-        if (
-          topic ===
-          baseTopic +
-          "relay" +
-          i +
-          "/state"
-        ) {
-
-          setRelayUI(
-            i,
-            payload === "ON" ||
-            payload === "1"
-          );
-
+          if (topicReceived === topic(i, 'name') && message) {
+            document.getElementById('name' + i).textContent = message;
+          }
         }
 
+        if (topicReceived === BASE + 'all/state') {
+          try {
+            const data = JSON.parse(message);
+            for (let i = 1; i <= 4; i++) {
+              updateRelay(i, !!data['relay' + i]);
+            }
+          } catch (e) {}
+        }
+      });
+
+      client.on('error', (err) => {
+        setStatus('❌ خطأ في اتصال MQTT');
+      });
+
+      client.on('close', () => {
+        setStatus('🔴 الاتصال مغلق');
+      });
+    }
+
+    function send(index, msg) {
+      if (!client || !client.connected) {
+        setStatus('غير متصل');
+        return;
       }
-
+      client.publish(topic(index, 'set'), msg, { qos: 0 });
     }
-  );
 
-
-  client.on(
-    "error",
-    function(err) {
-
-      log(
-        "❌ خطأ: " +
-        err.message,
-        "err"
-      );
-
+    function toggleRelay(index) {
+      send(index, states[index - 1] ? 'OFF' : 'ON');
     }
-  );
 
-
-  client.on(
-    "close",
-    function() {
-
-      log(
-        "⚠️ تم إغلاق الاتصال.",
-        "err"
-      );
-
-
-      updateStatus(
-        "disconnected",
-        "🔴 الاتصال مغلق"
-      );
-
-
-      const btn =
-        document.getElementById(
-          "btnConnect"
-        );
-
-
-      btn.innerText =
-        "اتصال بالسيرفر";
-
-
-      btn.classList.remove(
-        "btn-disconnect"
-      );
-
-    }
-  );
-
-}
-
-
-function toggleRelay(num) {
-
-  if (
-    !client ||
-    !client.connected
-  ) {
-
-    alert(
-      "يجب الاتصال بالسيرفر أولاً!"
-    );
-
-    return;
-  }
-
-
-  const baseTopic =
-    document.getElementById(
-      "baseTopic"
-    ).value.trim();
-
-
-  const nextState =
-    !states[num];
-
-
-  const payload =
-    nextState
-    ? "1"
-    : "0";
-
-
-  const topic =
-    baseTopic +
-    "relay" +
-    num +
-    "/set";
-
-
-  log(
-    "إرسال [" +
-    topic +
-    "] -> " +
-    payload
-  );
-
-
-  client.publish(
-    topic,
-    payload,
-    {
-      qos: 0,
-      retain: false
-    },
-    function(err) {
-
-      if (err) {
-
-        log(
-          "❌ خطأ إرسال للريلاي " +
-          num +
-          ": " +
-          err.message,
-          "err"
-        );
-
+    function sendAll(msg) {
+      if (!client || !client.connected) {
+        setStatus('غير متصل');
+        return;
       }
-
-      else {
-
-        log(
-          "✅ تم إرسال الأمر للريلاي " +
-          num,
-          "ok"
-        );
-
-      }
-
+      client.publish(BASE + 'all/set', msg, { qos: 0 });
     }
-  );
 
-}
+    function disconnectMQTT() {
+      // **مسح البيانات المخزنة وإعادة العرض لصفحة تسجيل الدخول**
+      localStorage.removeItem('mqtt_user');
+      localStorage.removeItem('mqtt_pass');
 
-
-function setRelayUI(
-  num,
-  isOn
-) {
-
-  states[num] =
-    isOn;
-
-
-  const card =
-    document.getElementById(
-      "card_" + num
-    );
-
-
-  const btn =
-    document.getElementById(
-      "btn_" + num
-    );
-
-
-  if (isOn) {
-
-    card.classList.add(
-      "active"
-    );
-
-
-    btn.className =
-      "relay-btn btn-active";
-
-
-    btn.innerText =
-      "إيقاف";
-
-  }
-
-  else {
-
-    card.classList.remove(
-      "active"
-    );
-
-
-    btn.className =
-      "relay-btn btn-inactive";
-
-
-    btn.innerText =
-      "تشغيل";
-
-  }
-
-}
-
-</script>
-
+      if (client) client.end(true);
+      document.getElementById('controlCard').classList.add('hidden');
+      document.getElementById('loginCard').classList.remove('hidden');
+      setStatus('تم تسجيل الخروج ومسح البيانات المخزنة');
+    }
+  </script>
 </body>
 </html>
